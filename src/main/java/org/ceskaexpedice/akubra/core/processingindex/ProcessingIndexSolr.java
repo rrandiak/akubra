@@ -363,6 +363,44 @@ public class ProcessingIndexSolr implements ProcessingIndex {
         }
     }
 
+    @Override
+    public void rebuildProcessingIndexBatch(List<String> pids, Consumer<UpdateRequest> updateRequestCustomizer) {
+        List<SolrInputDocument> batch = new ArrayList<>();
+
+        for (String pid : pids) {
+            try {
+                InputStream isRelsExt = coreRepository.getDatastreamContent(pid, KnownDatastreams.RELS_EXT.toString());
+                String stringRelsExt = IOUtils.toString(isRelsExt, StandardCharsets.UTF_8);
+                RelsExtSPARQLBuilder sparqlBuilder = new RelsExtSPARQLBuilderImpl();
+
+                sparqlBuilder.sparqlProps(stringRelsExt.trim(), (object, localName) -> {
+                    processRelsExtRelationAndFeedProcessingIndex(solrQueryClient, coreRepository, pid, object, localName, batch);
+                    return object;
+                });
+
+            } catch (Exception e) {
+                throw new RepositoryException(e);
+            }
+        }
+
+        if (batch.size() > 0) {
+            UpdateRequest req = new UpdateRequest();
+            batch.forEach(doc-> {req.add(doc);});
+
+            if (updateRequestCustomizer != null) {
+                updateRequestCustomizer.accept(req);
+            }
+
+            LOGGER.fine(String.format("Update batch with size %s",  req.getDocuments().size()));
+            try {
+                UpdateResponse response = req.process(solrUpdateClient);
+                LOGGER.fine("qtime:"+response.getQTime());
+            } catch (SolrServerException | IOException e) {
+                LOGGER.log(Level.SEVERE,e.getMessage());
+            }
+        }
+    }
+
     private static void diff(String message, long rebuildStop, long rebuildStart) {
         long diff = rebuildStop - rebuildStart;
         String m = String.format("\t"+message+"; diff=%d", diff);

@@ -234,6 +234,12 @@ public interface ProcessingIndex {
     void rebuildProcessingIndex(String pid, Consumer<UpdateRequest> updateRequestCustomizer);
 
     /**
+     * rebuild processing index for the given batch of pids
+     * @param pids  The unique identifiers of the objects whose index entries to rebuild
+     */
+    void rebuildProcessingIndexBatch(List<String> pids, Consumer<UpdateRequest> updateRequestCustomizer);
+
+    /**
      * Performs operations on the processing index with an explicit commit.
      *
      * @param op The operations handler defining the operations to be executed.
